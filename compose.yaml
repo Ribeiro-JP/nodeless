@@ -1,0 +1,21 @@
+name: nodeless
+services:
+  dev:
+    build:
+      context: .
+      dockerfile: docker/dev.Dockerfile
+    working_dir: /work
+    volumes:
+      - .:/work
+      - cargo-registry:/usr/local/cargo/registry
+      - cargo-target:/work/target
+    environment:
+      CARGO_TARGET_DIR: /work/target
+  test:
+    extends:
+      service: dev
+    network_mode: none
+    command: cargo test --offline --workspace
+volumes:
+  cargo-registry:
+  cargo-target:

@@ -1,0 +1,19 @@
+# Build
+/target/
+
+# Interno — nunca sobe
+/AGENTS.md
+/README.pt-BR.md
+/internal/
+
+# Relatório técnico — liberar no commit final, após tradução para inglês
+/docs/RELATORIO_TECNICO.md
+
+# Segredos
+.env
+.env.*
+
+# Diversos
+*.log
+.DS_Store
+Thumbs.db

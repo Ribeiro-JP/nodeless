@@ -27,6 +27,9 @@ pub enum NodelessError {
     #[error("Node '{node_name}' execution failed: {message}")]
     NodeExecution { node_name: String, message: String },
 
+    #[error("Expression evaluation failed in '{expression}': {message}")]
+    ExpressionError { expression: String, message: String },
+
     #[error("Execution aborted after exceeding step limit ({0} steps)")]
     StepLimitExceeded(usize),
 }

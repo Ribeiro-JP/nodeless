@@ -11,4 +11,5 @@ async-trait.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
+nodeless-expr = { path = "../expr" }
 tokio.workspace = true

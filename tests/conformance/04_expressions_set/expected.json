@@ -1,0 +1,19 @@
+{
+  "executionOrder": [
+    "When clicking ‘Execute workflow’",
+    "Dados Iniciais",
+    "Transformar"
+  ],
+  "output": [
+    {
+      "json": {
+        "saudacao": "Olá JOAO",
+        "proxima_idade": 29,
+        "maior_idade": true,
+        "total_tags": 2,
+        "origem": "Joao"
+      },
+      "pairedItem": 0
+    }
+  ]
+}

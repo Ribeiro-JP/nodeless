@@ -23,6 +23,7 @@ async fn run_set(parameters: Value, items: Vec<Item>) -> Result<Vec<Vec<Item>>> 
         node: &node,
         initial_input: None,
         run_data: &run_data,
+        evaluator: None,
     };
     SetNode.execute(&ctx, vec![items]).await
 }
@@ -30,7 +31,7 @@ async fn run_set(parameters: Value, items: Vec<Item>) -> Result<Vec<Vec<Item>>> 
 #[test]
 fn default_registry_supports_set_v3_and_rejects_legacy_versions() {
     let reg = default_registry();
-    for version in [3.0, 3.1, 3.2, 3.3, 3.4] {
+    for version in [3.0, 3.1, 3.2, 3.3, 3.4, 3.5] {
         assert!(
             reg.is_supported("n8n-nodes-base.set", version),
             "expected set v{version} to be supported"

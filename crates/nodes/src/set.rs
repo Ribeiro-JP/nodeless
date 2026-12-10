@@ -23,7 +23,7 @@ impl NodeExecutor for SetNode {
     }
 
     fn versions(&self) -> &[f64] {
-        &[3.0, 3.1, 3.2, 3.3, 3.4]
+        &[3.0, 3.1, 3.2, 3.3, 3.4, 3.5]
     }
 
     async fn execute(
@@ -71,10 +71,10 @@ impl NodeExecutor for SetNode {
 
             match cfg.mode {
                 "manual" => {
-                    apply_manual_assignments(&ctx.node.name, params, &cfg, &mut out_map)?;
+                    apply_manual_assignments(ctx, &items, idx, params, &cfg, &mut out_map)?;
                 }
                 "raw" => {
-                    apply_raw_json(&ctx.node.name, params, &mut out_map)?;
+                    apply_raw_json(ctx, &items, idx, params, &mut out_map)?;
                 }
                 other => {
                     return Err(NodelessError::NodeExecution {
@@ -124,7 +124,9 @@ fn build_base_map(json: &Value, cfg: &SetConfig<'_>) -> Map<String, Value> {
 }
 
 fn apply_manual_assignments(
-    node_name: &str,
+    ctx: &NodeContext<'_>,
+    items: &[Item],
+    item_index: usize,
     params: &Value,
     cfg: &SetConfig<'_>,
     out_map: &mut Map<String, Value>,
@@ -138,20 +140,36 @@ fn apply_manual_assignments(
     };
 
     for entry in assignments {
-        let name = entry.get("name").and_then(Value::as_str).unwrap_or("");
+        let raw_name = entry.get("name").and_then(Value::as_str).unwrap_or("");
+        if raw_name.is_empty() {
+            continue;
+        }
+        let evaluated_name;
+        let name = if raw_name.starts_with('=') {
+            let val = ctx.eval_value(&Value::String(raw_name.to_string()), items, item_index)?;
+            evaluated_name = match val {
+                Value::String(s) => s,
+                other => other.to_string(),
+            };
+            evaluated_name.as_str()
+        } else {
+            raw_name
+        };
         if name.is_empty() {
             continue;
         }
+
         let field_type = entry
             .get("type")
             .and_then(Value::as_str)
             .unwrap_or("string");
         let raw_value = entry.get("value").cloned().unwrap_or(Value::Null);
+        let evaluated_value = ctx.eval_value(&raw_value, items, item_index)?;
         let value = coerce_value(
-            node_name,
+            &ctx.node.name,
             name,
             field_type,
-            raw_value,
+            evaluated_value,
             cfg.ignore_conversion_errors,
         )?;
         set_field(out_map, name, value, cfg.dot_notation);
@@ -160,21 +178,32 @@ fn apply_manual_assignments(
     Ok(())
 }
 
-fn apply_raw_json(node_name: &str, params: &Value, out_map: &mut Map<String, Value>) -> Result<()> {
+fn apply_raw_json(
+    ctx: &NodeContext<'_>,
+    items: &[Item],
+    item_index: usize,
+    params: &Value,
+    out_map: &mut Map<String, Value>,
+) -> Result<()> {
     let parsed = match params.get("jsonOutput") {
         None | Some(Value::Null) => Value::Object(Map::new()),
-        Some(Value::String(s)) => {
-            serde_json::from_str::<Value>(s).map_err(|e| NodelessError::NodeExecution {
-                node_name: node_name.to_string(),
-                message: format!("Invalid JSON in jsonOutput: {e}"),
-            })?
+        Some(raw_val) => {
+            let evaluated = ctx.eval_value(raw_val, items, item_index)?;
+            match evaluated {
+                Value::String(s) => {
+                    serde_json::from_str::<Value>(&s).map_err(|e| NodelessError::NodeExecution {
+                        node_name: ctx.node.name.clone(),
+                        message: format!("Invalid JSON in jsonOutput: {e}"),
+                    })?
+                }
+                other => other,
+            }
         }
-        Some(other) => other.clone(),
     };
 
     let Value::Object(raw_map) = parsed else {
         return Err(NodelessError::NodeExecution {
-            node_name: node_name.to_string(),
+            node_name: ctx.node.name.clone(),
             message: "jsonOutput must evaluate to a JSON object".to_string(),
         });
     };

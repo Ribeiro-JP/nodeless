@@ -144,3 +144,33 @@ fn cli_run_invalid_workflow_exits_nonzero() {
         "expected JSON error message in stderr, got: {stderr}"
     );
 }
+
+#[test]
+fn cli_run_workflow_with_expressions_evaluates_js() {
+    let wf = fixture_path("tests/conformance/04_expressions_set/workflow.json");
+    let out = Command::new(bin_path())
+        .arg("run")
+        .arg(&wf)
+        .output()
+        .expect("failed to execute nodeless binary");
+
+    assert!(
+        out.status.success(),
+        "expected exit 0, stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let parsed: Value = serde_json::from_slice(&out.stdout).expect("stdout must be valid JSON");
+    assert_eq!(
+        parsed,
+        json!([{
+            "json": {
+                "saudacao": "Olá JOAO",
+                "proxima_idade": 29,
+                "maior_idade": true,
+                "total_tags": 2,
+                "origem": "Joao"
+            },
+            "pairedItem": 0
+        }])
+    );
+}

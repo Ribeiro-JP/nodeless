@@ -4,8 +4,10 @@ use std::time::Instant;
 
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use crate::error::{NodelessError, Result};
+use crate::expr::{EvalContext, ExprEvaluator};
 use crate::graph::WorkflowGraph;
 use crate::item::Item;
 use crate::model::Node;
@@ -34,6 +36,24 @@ pub struct NodeContext<'a> {
     pub node: &'a Node,
     pub initial_input: Option<&'a [Item]>,
     pub run_data: &'a RunData,
+    pub evaluator: Option<&'a dyn ExprEvaluator>,
+}
+
+impl<'a> NodeContext<'a> {
+    pub fn eval_value(&self, value: &Value, items: &[Item], item_index: usize) -> Result<Value> {
+        match self.evaluator {
+            Some(eval) => eval.eval_value(
+                value,
+                &EvalContext {
+                    items,
+                    item_index,
+                    run_data: self.run_data,
+                    env: None,
+                },
+            ),
+            None => Ok(value.clone()),
+        }
+    }
 }
 
 #[async_trait]
@@ -79,6 +99,7 @@ impl NodeRegistry {
 
 pub struct Executor<'a> {
     registry: &'a NodeRegistry,
+    evaluator: Option<&'a dyn ExprEvaluator>,
     max_steps: usize,
 }
 
@@ -93,8 +114,14 @@ impl<'a> Executor<'a> {
     pub fn new(registry: &'a NodeRegistry) -> Self {
         Self {
             registry,
+            evaluator: None,
             max_steps: 1000,
         }
+    }
+
+    pub fn with_evaluator(mut self, evaluator: &'a dyn ExprEvaluator) -> Self {
+        self.evaluator = Some(evaluator);
+        self
     }
 
     pub fn with_max_steps(mut self, max_steps: usize) -> Self {
@@ -189,6 +216,7 @@ impl<'a> Executor<'a> {
                     node,
                     initial_input: initial_input.as_deref(),
                     run_data: &run_data,
+                    evaluator: self.evaluator,
                 };
                 executor.execute(&ctx, input_ports).await?
             };

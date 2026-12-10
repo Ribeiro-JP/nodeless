@@ -24,6 +24,7 @@ async fn manual_trigger_emits_single_empty_item_by_default() {
         node: &node,
         initial_input: None,
         run_data: &run_data,
+        evaluator: None,
     };
 
     let out = ManualTriggerNode.execute(&ctx, vec![]).await.unwrap();
@@ -39,6 +40,7 @@ async fn manual_trigger_emits_initial_input_when_provided() {
         node: &node,
         initial_input: Some(&input),
         run_data: &run_data,
+        evaluator: None,
     };
 
     let out = ManualTriggerNode.execute(&ctx, vec![]).await.unwrap();
@@ -53,6 +55,7 @@ async fn no_op_passes_items_through_unchanged() {
         node: &node,
         initial_input: None,
         run_data: &run_data,
+        evaluator: None,
     };
 
     let items = vec![
@@ -71,6 +74,7 @@ async fn no_op_returns_empty_when_input_is_empty() {
         node: &node,
         initial_input: None,
         run_data: &run_data,
+        evaluator: None,
     };
 
     let out = NoOpNode.execute(&ctx, vec![]).await.unwrap();

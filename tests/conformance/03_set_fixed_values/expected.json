@@ -2,18 +2,19 @@
   "executionOrder": [
     "When clicking ‘Execute workflow’",
     "Edit Fields",
-    "Edit Fields 2"
+    "Edit Fields1"
   ],
   "output": [
     {
       "json": {
-        "name": "nodeless",
-        "stage": 3,
-        "fast": true,
-        "meta": {
-          "language": "rust"
+        "nome": "Joao",
+        "idade": 28,
+        "ativo": true,
+        "tags": ["n8n", "teste"],
+        "usuario": {
+          "cidade": "Sao Paulo"
         },
-        "verified": true
+        "status_teste": "concluido"
       },
       "pairedItem": 0
     }

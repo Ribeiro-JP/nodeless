@@ -1,42 +1,49 @@
 {
-  "name": "03 Set Fixed Values",
+  "name": "My workflow 2",
   "nodes": [
     {
       "parameters": {},
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
-      "position": [0, 0],
-      "id": "b6c2a0d1-0003-4000-8000-000000000001",
+      "position": [
+        0,
+        0
+      ],
+      "id": "6627e6c5-f72e-46bf-97f9-a04d81b1aa2a",
       "name": "When clicking ‘Execute workflow’"
     },
     {
       "parameters": {
-        "mode": "manual",
-        "duplicateItem": false,
         "assignments": {
           "assignments": [
             {
-              "id": "a1",
-              "name": "name",
-              "value": "nodeless",
+              "id": "f428cbf2-ab68-41b7-9ab0-d23cd78fe516",
+              "name": "nome",
+              "value": "Joao",
               "type": "string"
             },
             {
-              "id": "a2",
-              "name": "stage",
-              "value": 3,
+              "id": "c40cf31f-dbd3-4e5f-aef3-a57aeed9efef",
+              "name": "idade",
+              "value": 28,
               "type": "number"
             },
             {
-              "id": "a3",
-              "name": "fast",
+              "id": "b42774e6-b305-42f9-9113-54c19c1cef6b",
+              "name": "ativo",
               "value": true,
               "type": "boolean"
             },
             {
-              "id": "a4",
-              "name": "meta.language",
-              "value": "rust",
+              "id": "c592f773-76a3-4711-96a8-0a89f04c51bb",
+              "name": "tags",
+              "value": "[\"n8n\", \"teste\"]",
+              "type": "array"
+            },
+            {
+              "id": "be8a5568-07c0-4b9b-bd5d-f478ccbfbb77",
+              "name": "usuario.cidade",
+              "value": "Sao Paulo",
               "type": "string"
             }
           ]
@@ -44,22 +51,23 @@
         "options": {}
       },
       "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [224, 0],
-      "id": "b6c2a0d1-0003-4000-8000-000000000002",
+      "typeVersion": 3.5,
+      "position": [
+        224,
+        0
+      ],
+      "id": "1d9501b5-41a3-45eb-87aa-f1591f3c56a4",
       "name": "Edit Fields"
     },
     {
       "parameters": {
-        "mode": "manual",
-        "duplicateItem": false,
         "assignments": {
           "assignments": [
             {
-              "id": "b1",
-              "name": "verified",
-              "value": true,
-              "type": "boolean"
+              "id": "ef8bb664-d064-4fac-841a-5c68195bf2c9",
+              "name": "status_teste",
+              "value": "concluido",
+              "type": "string"
             }
           ]
         },
@@ -67,10 +75,13 @@
         "options": {}
       },
       "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
-      "position": [448, 0],
-      "id": "b6c2a0d1-0003-4000-8000-000000000003",
-      "name": "Edit Fields 2"
+      "typeVersion": 3.5,
+      "position": [
+        448,
+        0
+      ],
+      "id": "96d08fab-0d0a-4937-b0f0-7ef69f672364",
+      "name": "Edit Fields1"
     }
   ],
   "pinData": {},
@@ -90,7 +101,7 @@
       "main": [
         [
           {
-            "node": "Edit Fields 2",
+            "node": "Edit Fields1",
             "type": "main",
             "index": 0
           }
@@ -103,10 +114,11 @@
     "executionOrder": "v1",
     "binaryMode": "separate"
   },
-  "versionId": "00000000-0000-0000-0000-000000000003",
+  "versionId": "99ee3073-cf03-43e4-adac-12546fe68c81",
   "meta": {
     "instanceId": "0000000000000000000000000000000000000000000000000000000000000000"
   },
   "nodeGroups": [],
+  "id": "fBpdaNRDxKQEY4fG",
   "tags": []
 }

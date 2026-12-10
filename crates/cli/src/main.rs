@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 
 use clap::{Parser, Subcommand};
 use nodeless_core::{Executor, Item, Workflow, WorkflowGraph};
+use nodeless_expr::QuickJsEvaluator;
 use nodeless_nodes::default_registry;
 use serde_json::{Value, json};
 
@@ -64,7 +65,9 @@ async fn run_cli(cli: Cli) -> Result<(), String> {
             };
 
             let registry = default_registry();
+            let evaluator = QuickJsEvaluator::new();
             let result = Executor::new(&registry)
+                .with_evaluator(&evaluator)
                 .run(&graph, initial_input)
                 .await
                 .map_err(|e| e.to_string())?;

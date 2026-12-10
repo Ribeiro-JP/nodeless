@@ -24,7 +24,12 @@ async fn run_conformance_case(case_dir: &str) {
     let wf = Workflow::from_json_str(&wf_raw).unwrap();
     let graph = WorkflowGraph::from_workflow(&wf).unwrap();
     let reg = default_registry();
-    let result = Executor::new(&reg).run(&graph, None).await.unwrap();
+    let evaluator = QuickJsEvaluator::new();
+    let result = Executor::new(&reg)
+        .with_evaluator(&evaluator)
+        .run(&graph, None)
+        .await
+        .unwrap();
 
     let expected: ExpectedConformance = serde_json::from_str(&expected_raw).unwrap();
     assert_eq!(result.execution_order, expected.execution_order);
@@ -48,22 +53,15 @@ async fn conformance_03_set_fixed_values() {
 
 #[tokio::test]
 async fn conformance_04_expressions_set() {
-    let base =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/conformance/04_expressions_set");
-    let wf_raw = fs::read_to_string(base.join("workflow.json")).unwrap();
-    let expected_raw = fs::read_to_string(base.join("expected.json")).unwrap();
+    run_conformance_case("04_expressions_set").await;
+}
 
-    let wf = Workflow::from_json_str(&wf_raw).unwrap();
-    let graph = WorkflowGraph::from_workflow(&wf).unwrap();
-    let reg = default_registry();
-    let evaluator = QuickJsEvaluator::new();
-    let result = Executor::new(&reg)
-        .with_evaluator(&evaluator)
-        .run(&graph, None)
-        .await
-        .unwrap();
+#[tokio::test]
+async fn conformance_05_if_branching() {
+    run_conformance_case("05_if_branching").await;
+}
 
-    let expected: ExpectedConformance = serde_json::from_str(&expected_raw).unwrap();
-    assert_eq!(result.execution_order, expected.execution_order);
-    assert_eq!(result.output, expected.output);
+#[tokio::test]
+async fn conformance_06_switch_routing() {
+    run_conformance_case("06_switch_routing").await;
 }

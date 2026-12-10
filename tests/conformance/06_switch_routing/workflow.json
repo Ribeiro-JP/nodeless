@@ -1,0 +1,142 @@
+{
+  "name": "06 Switch Routing",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [0, 0],
+      "id": "b6c2a0d1-0006-4000-8000-000000000001",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "e1", "name": "tipo", "value": "Z", "type": "string" }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [224, 0],
+      "id": "b6c2a0d1-0006-4000-8000-000000000002",
+      "name": "Entrada"
+    },
+    {
+      "parameters": {
+        "mode": "rules",
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": { "caseSensitive": true, "typeValidation": "strict" },
+                "conditions": [
+                  {
+                    "id": "r1",
+                    "leftValue": "={{ $json.tipo }}",
+                    "rightValue": "A",
+                    "operator": { "type": "string", "operation": "equals" }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": { "caseSensitive": true, "typeValidation": "strict" },
+                "conditions": [
+                  {
+                    "id": "r2",
+                    "leftValue": "={{ $json.tipo }}",
+                    "rightValue": "B",
+                    "operator": { "type": "string", "operation": "equals" }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [448, 0],
+      "id": "b6c2a0d1-0006-4000-8000-000000000003",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [{ "id": "sa", "name": "rota", "value": "A", "type": "string" }]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [672, -120],
+      "id": "b6c2a0d1-0006-4000-8000-000000000004",
+      "name": "Ramo A"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [{ "id": "sb", "name": "rota", "value": "B", "type": "string" }]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [672, 0],
+      "id": "b6c2a0d1-0006-4000-8000-000000000005",
+      "name": "Ramo B"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [{ "id": "so", "name": "rota", "value": "outro", "type": "string" }]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [672, 120],
+      "id": "b6c2a0d1-0006-4000-8000-000000000006",
+      "name": "Ramo Outro"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [[{ "node": "Entrada", "type": "main", "index": 0 }]]
+    },
+    "Entrada": {
+      "main": [[{ "node": "Switch", "type": "main", "index": 0 }]]
+    },
+    "Switch": {
+      "main": [
+        [{ "node": "Ramo A", "type": "main", "index": 0 }],
+        [{ "node": "Ramo B", "type": "main", "index": 0 }],
+        [{ "node": "Ramo Outro", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "00000000-0000-0000-0000-000000000006",
+  "meta": {
+    "instanceId": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "nodeGroups": [],
+  "tags": []
+}

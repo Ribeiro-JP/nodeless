@@ -1,0 +1,17 @@
+{
+  "executionOrder": [
+    "When clicking ‘Execute workflow’",
+    "Entrada",
+    "Switch",
+    "Ramo Outro"
+  ],
+  "output": [
+    {
+      "json": {
+        "tipo": "Z",
+        "rota": "outro"
+      },
+      "pairedItem": 0
+    }
+  ]
+}

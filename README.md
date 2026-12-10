@@ -1,6 +1,6 @@
 # nodeless
 
-> **Status:** Early development — core `v1` executor, `Manual Trigger`, `NoOp`, `Edit Fields (Set v3)`, QuickJS expression engine (`={{ ... }}`), and CLI (`run`, `inspect`, `--trace`) are implemented and tested.
+> **Status:** Early development — core `v1` executor, `Manual Trigger`, `NoOp`, `Edit Fields (Set v3)`, QuickJS expression engine (`={{ ... }}`), `IF`, `Switch`, and CLI (`run`, `inspect`, `--trace`) are implemented and tested.
 
 `nodeless` is a lightweight, standalone, headless runner written in Rust for n8n-compatible `workflow.json` files. Its goal is to execute workflows directly from the command line in milliseconds with minimal memory usage, without requiring Node.js, Docker, or a database at runtime.
 
@@ -17,7 +17,7 @@
 - [x] `Manual Trigger` / `NoOp` (v1) + `executionOrder: "v1"` core runner + CLI (`run`, `inspect`)
 - [x] `Edit Fields (Set v3)`
 - [x] Expression engine (`={{ ... }}` via QuickJS)
-- [ ] `IF` and `Switch`
+- [x] `IF` and `Switch`
 - [ ] `HTTP Request`
 - [ ] `Code` (JavaScript)
 - [ ] `Merge` and `pairedItem` tracking

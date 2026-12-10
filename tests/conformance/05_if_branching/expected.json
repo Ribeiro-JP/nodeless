@@ -1,0 +1,16 @@
+{
+  "executionOrder": [
+    "When clicking ‘Execute workflow’",
+    "Dados",
+    "If",
+    "Aprovado"
+  ],
+  "output": [
+    {
+      "json": {
+        "resultado": "Aprovado: Ana"
+      },
+      "pairedItem": 0
+    }
+  ]
+}

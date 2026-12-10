@@ -174,3 +174,156 @@ fn cli_run_workflow_with_expressions_evaluates_js() {
         }])
     );
 }
+
+#[test]
+fn cli_run_with_env_flag_exposes_env_to_expressions() {
+    let wf_path = std::env::temp_dir().join("nodeless_cli_test_env_wf.json");
+    fs::write(
+        &wf_path,
+        r#"{
+            "nodes": [
+                { "name": "Start", "type": "n8n-nodes-base.manualTrigger", "typeVersion": 1, "position": [0, 0] },
+                {
+                    "name": "Set",
+                    "type": "n8n-nodes-base.set",
+                    "typeVersion": 3.5,
+                    "position": [224, 0],
+                    "parameters": {
+                        "assignments": {
+                            "assignments": [
+                                { "id": "1", "name": "url", "value": "=https://{{ $env.API_HOST }}", "type": "string" }
+                            ]
+                        }
+                    }
+                }
+            ],
+            "connections": {
+                "Start": { "main": [[{ "node": "Set", "type": "main", "index": 0 }]] }
+            }
+        }"#,
+    )
+    .unwrap();
+
+    let out = Command::new(bin_path())
+        .arg("run")
+        .arg(&wf_path)
+        .arg("--env")
+        .arg("API_HOST=mock.local")
+        .output()
+        .expect("failed to execute nodeless binary");
+
+    let _ = fs::remove_file(&wf_path);
+
+    assert!(
+        out.status.success(),
+        "expected exit 0, stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let parsed: Value = serde_json::from_slice(&out.stdout).expect("stdout must be valid JSON");
+    assert_eq!(
+        parsed,
+        json!([{ "json": { "url": "https://mock.local" }, "pairedItem": 0 }])
+    );
+}
+
+#[test]
+fn cli_run_with_credentials_file_authenticates_http_request() {
+    use std::io::{ErrorKind, Read, Write};
+    use std::net::TcpListener;
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::time::Duration;
+
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let addr = listener.local_addr().unwrap();
+    let stop = Arc::new(AtomicBool::new(false));
+    let stop_bg = Arc::clone(&stop);
+
+    let handle = std::thread::spawn(move || {
+        while !stop_bg.load(Ordering::Relaxed) {
+            match listener.accept() {
+                Ok((mut stream, _)) => {
+                    let _ = stream.set_nonblocking(false);
+                    let mut buf = [0u8; 4096];
+                    let n = stream.read(&mut buf).unwrap_or(0);
+                    let req = String::from_utf8_lossy(&buf[..n]).to_ascii_lowercase();
+                    let authorized = req.contains("x-api-key: demo-secret");
+                    let body = if authorized {
+                        r#"{"authorized":true}"#
+                    } else {
+                        r#"{"authorized":false}"#
+                    };
+                    let resp = format!(
+                        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                        body.len(),
+                        body
+                    );
+                    let _ = stream.write_all(resp.as_bytes());
+                    break;
+                }
+                Err(err) if err.kind() == ErrorKind::WouldBlock => {
+                    std::thread::sleep(Duration::from_millis(20));
+                }
+                Err(_) => break,
+            }
+        }
+    });
+
+    let wf_path = std::env::temp_dir().join("nodeless_cli_test_creds_wf.json");
+    let creds_path = std::env::temp_dir().join("nodeless_cli_test_creds.json");
+
+    let wf_json = json!({
+        "nodes": [
+            { "name": "Start", "type": "n8n-nodes-base.manualTrigger", "typeVersion": 1, "position": [0, 0] },
+            {
+                "name": "HTTP Request",
+                "type": "n8n-nodes-base.httpRequest",
+                "typeVersion": 4.2,
+                "position": [224, 0],
+                "parameters": {
+                    "method": "GET",
+                    "url": format!("http://{addr}/check")
+                },
+                "credentials": {
+                    "httpHeaderAuth": {
+                        "name": "Demo Key"
+                    }
+                }
+            }
+        ],
+        "connections": {
+            "Start": { "main": [[{ "node": "HTTP Request", "type": "main", "index": 0 }]] }
+        }
+    });
+    fs::write(&wf_path, wf_json.to_string()).unwrap();
+    fs::write(
+        &creds_path,
+        r#"{"Demo Key": {"name": "X-API-Key", "value": "demo-secret"}}"#,
+    )
+    .unwrap();
+
+    let out = Command::new(bin_path())
+        .arg("run")
+        .arg(&wf_path)
+        .arg("--credentials")
+        .arg(&creds_path)
+        .output()
+        .expect("failed to execute nodeless binary");
+
+    stop.store(true, Ordering::Relaxed);
+    let _ = fs::remove_file(&wf_path);
+    let _ = fs::remove_file(&creds_path);
+    let _ = handle.join();
+
+    assert!(
+        out.status.success(),
+        "expected exit 0, stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let parsed: Value = serde_json::from_slice(&out.stdout).expect("stdout must be valid JSON");
+    assert_eq!(
+        parsed,
+        json!([{ "json": { "authorized": true }, "pairedItem": 0 }])
+    );
+}

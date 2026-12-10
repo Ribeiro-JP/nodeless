@@ -6,6 +6,7 @@ use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::credentials::CredentialStore;
 use crate::error::{NodelessError, Result};
 use crate::expr::{EvalContext, ExprEvaluator};
 use crate::graph::WorkflowGraph;
@@ -37,6 +38,7 @@ pub struct NodeContext<'a> {
     pub initial_input: Option<&'a [Item]>,
     pub run_data: &'a RunData,
     pub evaluator: Option<&'a dyn ExprEvaluator>,
+    pub credentials: Option<&'a CredentialStore>,
 }
 
 impl<'a> NodeContext<'a> {
@@ -53,6 +55,12 @@ impl<'a> NodeContext<'a> {
             ),
             None => Ok(value.clone()),
         }
+    }
+
+    pub fn credential(&self, cred_type: &str) -> Option<&Value> {
+        let store = self.credentials?;
+        let cred_ref = self.node.credentials.get(cred_type)?;
+        store.resolve(cred_ref)
     }
 }
 
@@ -100,6 +108,7 @@ impl NodeRegistry {
 pub struct Executor<'a> {
     registry: &'a NodeRegistry,
     evaluator: Option<&'a dyn ExprEvaluator>,
+    credentials: Option<&'a CredentialStore>,
     max_steps: usize,
 }
 
@@ -115,12 +124,18 @@ impl<'a> Executor<'a> {
         Self {
             registry,
             evaluator: None,
+            credentials: None,
             max_steps: 1000,
         }
     }
 
     pub fn with_evaluator(mut self, evaluator: &'a dyn ExprEvaluator) -> Self {
         self.evaluator = Some(evaluator);
+        self
+    }
+
+    pub fn with_credentials(mut self, credentials: &'a CredentialStore) -> Self {
+        self.credentials = Some(credentials);
         self
     }
 
@@ -217,6 +232,7 @@ impl<'a> Executor<'a> {
                     initial_input: initial_input.as_deref(),
                     run_data: &run_data,
                     evaluator: self.evaluator,
+                    credentials: self.credentials,
                 };
                 executor.execute(&ctx, input_ports).await?
             };

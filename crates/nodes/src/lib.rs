@@ -1,4 +1,5 @@
 pub mod conditions;
+pub mod http_request;
 pub mod if_node;
 pub mod manual_trigger;
 pub mod no_op;
@@ -9,6 +10,7 @@ use std::sync::Arc;
 
 use nodeless_core::NodeRegistry;
 
+pub use http_request::HttpRequestNode;
 pub use if_node::IfNode;
 pub use manual_trigger::ManualTriggerNode;
 pub use no_op::NoOpNode;
@@ -22,5 +24,6 @@ pub fn default_registry() -> NodeRegistry {
     registry.register(Arc::new(SetNode));
     registry.register(Arc::new(IfNode));
     registry.register(Arc::new(SwitchNode));
+    registry.register(Arc::new(HttpRequestNode));
     registry
 }

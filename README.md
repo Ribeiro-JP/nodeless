@@ -18,9 +18,19 @@
 - [x] `Edit Fields (Set v3)`
 - [x] Expression engine (`={{ ... }}` via QuickJS)
 - [x] `IF` and `Switch`
-- [ ] `HTTP Request`
+- [ ] `HTTP Request` (v4, `--credentials`, `--env`)
 - [ ] `Code` (JavaScript)
-- [ ] `Merge` and `pairedItem` tracking
+- [ ] `Merge`, `pairedItem` tracking, headless triggers (`Webhook`, `Schedule`, `Execute Workflow`), `continueOnFail`, and `$now` / `$today`
+
+## Current Limitations & v0.2 Roadmap
+
+`nodeless` v0.1 focuses on JSON/API/JS workflows and explicit error reporting rather than silent fallbacks. The following features are planned for **v0.2** (or community PRs):
+
+- Binary file payloads (`item.binary` and `multipart/form-data` uploads/downloads — currently fail with an explicit error)
+- Automatic HTTP pagination (`options.pagination` — currently fails with an explicit error)
+- Interactive OAuth2 browser flows and token refresh storage (v0.1 accepts pre-issued `accessToken` via `--credentials`)
+- Python and Node.js `require()` inside `Code` nodes (QuickJS executes standard JS only)
+- Legacy node versions (`Set` v1/v2, `IF` v1) and extra utility nodes (`Filter`, `Limit`, `Split Out`, `Aggregate`)
 
 ## Development Environment
 

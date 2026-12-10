@@ -14,6 +14,7 @@ fn make_if_node(parameters: Value) -> Node {
         position: [224.0, 0.0],
         disabled: false,
         parameters,
+        credentials: HashMap::new(),
     }
 }
 
@@ -26,6 +27,7 @@ async fn run_if(parameters: Value, items: Vec<Item>) -> Result<Vec<Vec<Item>>> {
         initial_input: None,
         run_data: &run_data,
         evaluator: Some(&eval),
+        credentials: None,
     };
     IfNode.execute(&ctx, vec![items]).await
 }

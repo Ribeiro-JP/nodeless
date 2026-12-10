@@ -9,6 +9,7 @@ repository.workspace = true
 nodeless-core = { path = "../core" }
 async-trait.workspace = true
 regex.workspace = true
+reqwest.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]

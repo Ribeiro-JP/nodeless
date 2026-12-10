@@ -27,6 +27,12 @@ enum Commands {
         /// Optional JSON file containing input items
         #[arg(long)]
         input: Option<PathBuf>,
+        /// Optional JSON file containing credential definitions
+        #[arg(long)]
+        credentials: Option<PathBuf>,
+        /// Environment variables exposed to $env (KEY=VALUE)
+        #[arg(long = "env", value_name = "KEY=VALUE")]
+        env_vars: Vec<String>,
         /// Print node execution trace to stderr
         #[arg(long)]
         trace: bool,
@@ -55,6 +61,8 @@ async fn run_cli(cli: Cli) -> Result<(), String> {
         Commands::Run {
             workflow,
             input,
+            credentials: _credentials,
+            env_vars: _env_vars,
             trace,
         } => {
             let wf = load_workflow(&workflow)?;

@@ -13,6 +13,7 @@ fn make_set_node(parameters: Value) -> Node {
         position: [224.0, 0.0],
         disabled: false,
         parameters,
+        credentials: HashMap::new(),
     }
 }
 
@@ -24,6 +25,7 @@ async fn run_set(parameters: Value, items: Vec<Item>) -> Result<Vec<Vec<Item>>> 
         initial_input: None,
         run_data: &run_data,
         evaluator: None,
+        credentials: None,
     };
     SetNode.execute(&ctx, vec![items]).await
 }

@@ -1,0 +1,21 @@
+{
+  "executionOrder": [
+    "When clicking ‘Execute workflow’",
+    "Edit Fields",
+    "Edit Fields 2"
+  ],
+  "output": [
+    {
+      "json": {
+        "name": "nodeless",
+        "stage": 3,
+        "fast": true,
+        "meta": {
+          "language": "rust"
+        },
+        "verified": true
+      },
+      "pairedItem": 0
+    }
+  ]
+}

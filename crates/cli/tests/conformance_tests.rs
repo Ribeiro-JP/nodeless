@@ -39,3 +39,8 @@ async fn conformance_01_manual_noop() {
 async fn conformance_02_branching_v1() {
     run_conformance_case("02_branching_v1").await;
 }
+
+#[tokio::test]
+async fn conformance_03_set_fixed_values() {
+    run_conformance_case("03_set_fixed_values").await;
+}

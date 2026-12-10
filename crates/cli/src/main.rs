@@ -1,0 +1,148 @@
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use clap::{Parser, Subcommand};
+use nodeless_core::{Executor, Item, Workflow, WorkflowGraph};
+use nodeless_nodes::default_registry;
+use serde_json::{Value, json};
+
+#[derive(Debug, Parser)]
+#[command(
+    name = "nodeless",
+    version,
+    about = "Lightweight headless runner for n8n workflows"
+)]
+struct Cli {
+    #[command(subcommand)]
+    command: Commands,
+}
+
+#[derive(Debug, Subcommand)]
+enum Commands {
+    /// Execute a workflow JSON file
+    Run {
+        /// Path to the workflow JSON file
+        workflow: PathBuf,
+        /// Optional JSON file containing input items
+        #[arg(long)]
+        input: Option<PathBuf>,
+        /// Print node execution trace to stderr
+        #[arg(long)]
+        trace: bool,
+    },
+    /// Inspect workflow nodes and check support status
+    Inspect {
+        /// Path to the workflow JSON file
+        workflow: PathBuf,
+        /// Output inspection report as JSON
+        #[arg(long)]
+        json: bool,
+    },
+}
+
+#[tokio::main(flavor = "current_thread")]
+async fn main() {
+    let cli = Cli::parse();
+    if let Err(err) = run_cli(cli).await {
+        eprintln!("Error: {err}");
+        std::process::exit(1);
+    }
+}
+
+async fn run_cli(cli: Cli) -> Result<(), String> {
+    match cli.command {
+        Commands::Run {
+            workflow,
+            input,
+            trace,
+        } => {
+            let wf = load_workflow(&workflow)?;
+            let graph = WorkflowGraph::from_workflow(&wf).map_err(|e| e.to_string())?;
+            let initial_input = match input {
+                Some(path) => Some(load_input_items(&path)?),
+                None => None,
+            };
+
+            let registry = default_registry();
+            let result = Executor::new(&registry)
+                .run(&graph, initial_input)
+                .await
+                .map_err(|e| e.to_string())?;
+
+            if trace {
+                for entry in &result.trace {
+                    let status = if entry.disabled { " [disabled]" } else { "" };
+                    eprintln!(
+                        "[trace] {} ({}){} | in={} out={} | {:.3}ms",
+                        entry.node_name,
+                        entry.node_type,
+                        status,
+                        entry.input_items,
+                        entry.output_items,
+                        entry.duration_ms
+                    );
+                }
+            }
+
+            let out_json =
+                serde_json::to_string_pretty(&result.output).map_err(|e| e.to_string())?;
+            println!("{out_json}");
+            Ok(())
+        }
+        Commands::Inspect { workflow, json } => {
+            let wf = load_workflow(&workflow)?;
+            let registry = default_registry();
+
+            if json {
+                let entries: Vec<Value> = wf
+                    .nodes
+                    .iter()
+                    .map(|node| {
+                        let supported = registry.is_supported(&node.node_type, node.type_version);
+                        json!({
+                            "name": node.name,
+                            "type": node.node_type,
+                            "typeVersion": node.type_version,
+                            "disabled": node.disabled,
+                            "supported": supported,
+                        })
+                    })
+                    .collect();
+                let rendered = serde_json::to_string_pretty(&entries).map_err(|e| e.to_string())?;
+                println!("{rendered}");
+            } else {
+                for node in &wf.nodes {
+                    let status = if registry.is_supported(&node.node_type, node.type_version) {
+                        "supported"
+                    } else {
+                        "unsupported"
+                    };
+                    let disabled_tag = if node.disabled { " [disabled]" } else { "" };
+                    println!(
+                        "{} ({} v{}){} - {}",
+                        node.name, node.node_type, node.type_version, disabled_tag, status
+                    );
+                }
+            }
+            Ok(())
+        }
+    }
+}
+
+fn load_workflow(path: &Path) -> Result<Workflow, String> {
+    let raw = fs::read_to_string(path)
+        .map_err(|e| format!("Failed to read workflow '{}': {e}", path.display()))?;
+    Workflow::from_json_str(&raw).map_err(|e| e.to_string())
+}
+
+fn load_input_items(path: &Path) -> Result<Vec<Item>, String> {
+    let raw = fs::read_to_string(path)
+        .map_err(|e| format!("Failed to read input '{}': {e}", path.display()))?;
+    let value: Value =
+        serde_json::from_str(&raw).map_err(|e| format!("Invalid input JSON: {e}"))?;
+    let items = match value {
+        Value::Array(arr) => arr.into_iter().map(Item::new).collect(),
+        other => vec![Item::new(other)],
+    };
+    Ok(items)
+}

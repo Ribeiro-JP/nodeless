@@ -1,0 +1,11 @@
+{
+  "executionOrder": [
+    "When clicking ‘Execute workflow’",
+    "No Operation, do nothing"
+  ],
+  "output": [
+    {
+      "json": {}
+    }
+  ]
+}

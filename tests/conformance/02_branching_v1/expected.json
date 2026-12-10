@@ -1,0 +1,14 @@
+{
+  "executionOrder": [
+    "When clicking 'Execute workflow'",
+    "NoOp Top 1",
+    "NoOp Top 2",
+    "NoOp Bottom 1",
+    "NoOp Bottom 2"
+  ],
+  "output": [
+    {
+      "json": {}
+    }
+  ]
+}

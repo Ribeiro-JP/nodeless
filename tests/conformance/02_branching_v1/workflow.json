@@ -1,0 +1,94 @@
+{
+  "name": "02 Branching Execution Order v1",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "b6c2a0d1-0002-4000-8000-000000000001",
+      "name": "When clicking 'Execute workflow'",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [0, 100]
+    },
+    {
+      "parameters": {},
+      "id": "b6c2a0d1-0002-4000-8000-000000000002",
+      "name": "NoOp Bottom 1",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [240, 200]
+    },
+    {
+      "parameters": {},
+      "id": "b6c2a0d1-0002-4000-8000-000000000003",
+      "name": "NoOp Bottom 2",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [480, 200]
+    },
+    {
+      "parameters": {},
+      "id": "b6c2a0d1-0002-4000-8000-000000000004",
+      "name": "NoOp Top 1",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [240, 0]
+    },
+    {
+      "parameters": {},
+      "id": "b6c2a0d1-0002-4000-8000-000000000005",
+      "name": "NoOp Top 2",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [480, 0]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking 'Execute workflow'": {
+      "main": [
+        [
+          {
+            "node": "NoOp Bottom 1",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "NoOp Top 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "NoOp Top 1": {
+      "main": [
+        [
+          {
+            "node": "NoOp Top 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "NoOp Bottom 1": {
+      "main": [
+        [
+          {
+            "node": "NoOp Bottom 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "00000000-0000-0000-0000-000000000002",
+  "meta": {
+    "instanceId": "nodeless-conformance-ref"
+  }
+}

@@ -327,3 +327,84 @@ fn cli_run_with_credentials_file_authenticates_http_request() {
         json!([{ "json": { "authorized": true }, "pairedItem": 0 }])
     );
 }
+
+#[test]
+fn cli_run_all_conformance_workflows_succeed_with_valid_json() {
+    let cases = [
+        "01_manual_noop",
+        "02_branching_v1",
+        "03_set_fixed_values",
+        "04_expressions_set",
+        "05_if_branching",
+        "06_switch_routing",
+        "07_code_js",
+        "08_merge_and_triggers",
+    ];
+
+    for case in cases {
+        let wf = fixture_path(&format!("tests/conformance/{case}/workflow.json"));
+        let out = Command::new(bin_path())
+            .arg("run")
+            .arg(&wf)
+            .output()
+            .expect("failed to execute nodeless binary");
+
+        assert!(
+            out.status.success(),
+            "expected exit 0 for {case}, stderr: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let parsed: Value = serde_json::from_slice(&out.stdout).expect("stdout must be valid JSON");
+        assert!(
+            parsed.as_array().is_some_and(|arr| !arr.is_empty()),
+            "expected non-empty JSON array output for {case}, got: {parsed}"
+        );
+    }
+}
+
+#[test]
+fn cli_inspect_json_reports_all_mvp_nodes_supported() {
+    let wf = fixture_path("tests/conformance/08_merge_and_triggers/workflow.json");
+    let out = Command::new(bin_path())
+        .arg("inspect")
+        .arg("--json")
+        .arg(&wf)
+        .output()
+        .expect("failed to execute nodeless binary");
+
+    assert!(
+        out.status.success(),
+        "expected exit 0, stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let entries: Vec<Value> =
+        serde_json::from_slice(&out.stdout).expect("inspect --json must output JSON array");
+    assert_eq!(entries.len(), 7);
+    assert!(
+        entries
+            .iter()
+            .all(|entry| entry["supported"] == json!(true)),
+        "expected all nodes in 08_merge_and_triggers to be supported, got: {entries:?}"
+    );
+}
+
+#[test]
+fn cli_run_benchmark_diamond_merge_workflow_succeeds() {
+    let wf = fixture_path("bench/workflows/08_diamond_merge.json");
+    let out = Command::new(bin_path())
+        .arg("run")
+        .arg(&wf)
+        .output()
+        .expect("failed to execute nodeless binary");
+
+    assert!(
+        out.status.success(),
+        "expected exit 0, stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let parsed: Value = serde_json::from_slice(&out.stdout).expect("stdout must be valid JSON");
+    assert_eq!(
+        parsed,
+        json!([{ "json": { "id": 2, "resumo": "Bruno: 150" }, "pairedItem": 0 }])
+    );
+}

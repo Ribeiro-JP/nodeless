@@ -1,0 +1,110 @@
+{
+  "name": "07 Code JS",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [0, 0],
+      "id": "b6c2a0d1-0007-4000-8000-000000000001",
+      "name": "Manual"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c1",
+              "name": "itens",
+              "value": "[10, 20, 30]",
+              "type": "array"
+            },
+            {
+              "id": "c2",
+              "name": "taxa",
+              "value": 0.1,
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [224, 0],
+      "id": "b6c2a0d1-0007-4000-8000-000000000002",
+      "name": "Preparar"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const base = $input.first().json;\nreturn base.itens.map((valor) => ({ json: { valor }, pairedItem: 0 }));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [448, 0],
+      "id": "b6c2a0d1-0007-4000-8000-000000000003",
+      "name": "Expandir"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "const taxa = $('Preparar').item.json.taxa;\nreturn { valor: $json.valor, total: Math.round($json.valor * (1 + taxa)) };"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [672, 0],
+      "id": "b6c2a0d1-0007-4000-8000-000000000004",
+      "name": "Calcular"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Manual": {
+      "main": [
+        [
+          {
+            "node": "Preparar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar": {
+      "main": [
+        [
+          {
+            "node": "Expandir",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Expandir": {
+      "main": [
+        [
+          {
+            "node": "Calcular",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "00000000-0007-4000-8000-000000000000",
+  "meta": {
+    "instanceId": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "nodeGroups": [],
+  "tags": []
+}

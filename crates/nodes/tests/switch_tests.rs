@@ -15,6 +15,8 @@ fn make_switch_node(parameters: Value) -> Node {
         disabled: false,
         parameters,
         credentials: HashMap::new(),
+        continue_on_fail: false,
+        on_error: None,
     }
 }
 
@@ -28,6 +30,7 @@ async fn run_switch(parameters: Value, items: Vec<Item>) -> Result<Vec<Vec<Item>
         run_data: &run_data,
         evaluator: Some(&eval),
         credentials: None,
+        node_parents: None,
     };
     SwitchNode.execute(&ctx, vec![items]).await
 }

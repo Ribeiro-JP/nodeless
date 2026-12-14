@@ -17,6 +17,8 @@ fn eval_with(
         item_index,
         run_data,
         env,
+        current_node: None,
+        node_parents: None,
     };
     eval.eval_value(&value, &ctx)
 }
@@ -380,4 +382,218 @@ fn eval_infinite_loop_aborts_with_expression_error() {
     )
     .unwrap_err();
     assert!(matches!(err, NodelessError::ExpressionError { .. }));
+}
+
+#[test]
+fn eval_now_and_today_properties_and_formatting() {
+    // 2025-01-01T14:30:45.123Z (Wednesday -> weekday 3)
+    let eval = QuickJsEvaluator::new().with_fixed_now_ms(1_735_741_845_123);
+    let items = vec![Item::empty()];
+    let run_data = RunData::new();
+
+    assert_eq!(
+        eval_with(
+            &eval,
+            json!("={{ $now.toISO() }}"),
+            &items,
+            0,
+            &run_data,
+            None
+        )
+        .unwrap(),
+        json!("2025-01-01T14:30:45.123Z")
+    );
+    assert_eq!(
+        eval_with(
+            &eval,
+            json!("={{ $now.toISODate() }}"),
+            &items,
+            0,
+            &run_data,
+            None
+        )
+        .unwrap(),
+        json!("2025-01-01")
+    );
+    assert_eq!(
+        eval_with(
+            &eval,
+            json!("={{ [$now.year, $now.month, $now.day, $now.hour, $now.minute, $now.second, $now.millisecond, $now.weekday] }}"),
+            &items,
+            0,
+            &run_data,
+            None
+        )
+        .unwrap(),
+        json!([2025, 1, 1, 14, 30, 45, 123, 3])
+    );
+    assert_eq!(
+        eval_with(
+            &eval,
+            json!("={{ $now.toFormat('yyyy-MM-dd HH:mm:ss') }}"),
+            &items,
+            0,
+            &run_data,
+            None
+        )
+        .unwrap(),
+        json!("2025-01-01 14:30:45")
+    );
+    assert_eq!(
+        eval_with(
+            &eval,
+            json!("={{ $today.toISO() }}"),
+            &items,
+            0,
+            &run_data,
+            None
+        )
+        .unwrap(),
+        json!("2025-01-01T00:00:00.000Z")
+    );
+}
+
+#[test]
+fn eval_now_plus_minus_and_start_end_of() {
+    let eval = QuickJsEvaluator::new().with_fixed_now_ms(1_735_741_845_123);
+    let items = vec![Item::empty()];
+    let run_data = RunData::new();
+
+    assert_eq!(
+        eval_with(
+            &eval,
+            json!("={{ $now.plus({ days: 2, hours: 1 }).toISO() }}"),
+            &items,
+            0,
+            &run_data,
+            None
+        )
+        .unwrap(),
+        json!("2025-01-03T15:30:45.123Z")
+    );
+    assert_eq!(
+        eval_with(
+            &eval,
+            json!("={{ $now.minus({ minutes: 30 }).toFormat('HH:mm') }}"),
+            &items,
+            0,
+            &run_data,
+            None
+        )
+        .unwrap(),
+        json!("14:00")
+    );
+    assert_eq!(
+        eval_with(
+            &eval,
+            json!("={{ $now.startOf('day').toISO() }}"),
+            &items,
+            0,
+            &run_data,
+            None
+        )
+        .unwrap(),
+        json!("2025-01-01T00:00:00.000Z")
+    );
+    assert_eq!(
+        eval_with(
+            &eval,
+            json!("={{ $now.endOf('day').toISO() }}"),
+            &items,
+            0,
+            &run_data,
+            None
+        )
+        .unwrap(),
+        json!("2025-01-01T23:59:59.999Z")
+    );
+}
+
+#[test]
+fn eval_now_without_fixed_timestamp_returns_valid_iso() {
+    let eval = QuickJsEvaluator::new();
+    let items = vec![Item::empty()];
+    let run_data = RunData::new();
+
+    let out = eval_with(
+        &eval,
+        json!("={{ $now.toISO() }}"),
+        &items,
+        0,
+        &run_data,
+        None,
+    )
+    .unwrap();
+    let iso = out.as_str().expect("expected ISO string");
+    assert!(iso.ends_with('Z') && iso.len() >= 20, "got: {iso}");
+}
+
+#[test]
+fn eval_legacy_dollar_node_syntax_reads_node_json() {
+    let eval = QuickJsEvaluator::new();
+    let items = vec![Item::with_paired_item(json!({ "ok": true }), 0)];
+    let mut run_data = RunData::new();
+    run_data.insert(
+        "Origem".to_string(),
+        vec![vec![Item::new(json!({ "nome": "Ana" }))]],
+    );
+
+    let out = eval_with(
+        &eval,
+        json!("={{ $node[\"Origem\"].json.nome }}"),
+        &items,
+        0,
+        &run_data,
+        None,
+    )
+    .unwrap();
+    assert_eq!(out, json!("Ana"));
+}
+
+#[test]
+fn eval_multi_hop_paired_item_chain_resolves_original_item() {
+    let eval = QuickJsEvaluator::new();
+
+    let mut run_data = RunData::new();
+    run_data.insert(
+        "Origem".to_string(),
+        vec![vec![
+            Item::new(json!({ "nome": "Ana" })),
+            Item::new(json!({ "nome": "Bruno" })),
+        ]],
+    );
+    run_data.insert(
+        "IF".to_string(),
+        vec![vec![Item::with_paired_item(json!({ "nome": "Bruno" }), 1)]],
+    );
+    run_data.insert(
+        "SetB".to_string(),
+        vec![vec![Item::with_paired_item(json!({ "x": 1 }), 0)]],
+    );
+
+    let mut parents = HashMap::new();
+    parents.insert("SetC".to_string(), "SetB".to_string());
+    parents.insert("SetB".to_string(), "IF".to_string());
+    parents.insert("IF".to_string(), "Origem".to_string());
+
+    let items = vec![Item::with_paired_item(json!({ "y": 2 }), 0)];
+    let ctx = EvalContext {
+        items: &items,
+        item_index: 0,
+        run_data: &run_data,
+        env: None,
+        current_node: Some("SetC"),
+        node_parents: Some(&parents),
+    };
+
+    assert_eq!(
+        eval.eval_value(&json!("={{ $('Origem').item.json.nome }}"), &ctx)
+            .unwrap(),
+        json!("Bruno")
+    );
+    assert_eq!(
+        eval.eval_value(&json!("={{ $node['Origem'].json.nome }}"), &ctx)
+            .unwrap(),
+        json!("Bruno")
+    );
 }

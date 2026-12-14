@@ -39,6 +39,7 @@ pub struct NodeContext<'a> {
     pub run_data: &'a RunData,
     pub evaluator: Option<&'a dyn ExprEvaluator>,
     pub credentials: Option<&'a CredentialStore>,
+    pub node_parents: Option<&'a HashMap<String, String>>,
 }
 
 impl<'a> NodeContext<'a> {
@@ -51,9 +52,31 @@ impl<'a> NodeContext<'a> {
                     item_index,
                     run_data: self.run_data,
                     env: None,
+                    current_node: Some(&self.node.name),
+                    node_parents: self.node_parents,
                 },
             ),
             None => Ok(value.clone()),
+        }
+    }
+
+    pub fn eval_script(&self, code: &str, items: &[Item], item_index: usize) -> Result<Value> {
+        match self.evaluator {
+            Some(eval) => eval.eval_script(
+                code,
+                &EvalContext {
+                    items,
+                    item_index,
+                    run_data: self.run_data,
+                    env: None,
+                    current_node: Some(&self.node.name),
+                    node_parents: self.node_parents,
+                },
+            ),
+            None => Err(NodelessError::NodeExecution {
+                node_name: self.node.name.clone(),
+                message: "No JavaScript evaluator configured for Code node".to_string(),
+            }),
         }
     }
 
@@ -114,9 +137,26 @@ pub struct Executor<'a> {
 
 struct StackEntry {
     node_idx: usize,
-    input_slot: usize,
-    items: Vec<Item>,
+    input_ports: Vec<Vec<Item>>,
     has_input: bool,
+    source_node: Option<usize>,
+}
+
+struct WaitingNode {
+    slots: HashMap<usize, Vec<Item>>,
+    primary_source: Option<usize>,
+}
+
+fn assemble_input_ports(slots: HashMap<usize, Vec<Item>>) -> Vec<Vec<Item>> {
+    if slots.is_empty() {
+        return Vec::new();
+    }
+    let max_slot = slots.keys().copied().max().unwrap_or(0);
+    let mut ports = vec![Vec::new(); max_slot + 1];
+    for (slot, items) in slots {
+        ports[slot] = items;
+    }
+    ports
 }
 
 impl<'a> Executor<'a> {
@@ -171,6 +211,7 @@ impl<'a> Executor<'a> {
         self.validate(graph)?;
 
         let mut run_data: RunData = HashMap::new();
+        let mut node_parents: HashMap<String, String> = HashMap::new();
         let mut execution_order = Vec::new();
         let mut trace = Vec::new();
         let mut last_output = Vec::new();
@@ -181,23 +222,49 @@ impl<'a> Executor<'a> {
             .rev()
             .map(|&node_idx| StackEntry {
                 node_idx,
-                input_slot: 0,
-                items: Vec::new(),
+                input_ports: Vec::new(),
                 has_input: false,
+                source_node: None,
             })
             .collect();
 
+        let mut waiting: HashMap<usize, WaitingNode> = HashMap::new();
+        let mut waiting_order: Vec<usize> = Vec::new();
         let mut steps = 0usize;
 
-        while let Some(entry) = stack.pop() {
+        loop {
+            let entry = match stack.pop() {
+                Some(entry) => entry,
+                None => {
+                    let Some(node_idx) = waiting_order.first().copied() else {
+                        break;
+                    };
+                    waiting_order.remove(0);
+                    let Some(w) = waiting.remove(&node_idx) else {
+                        continue;
+                    };
+                    let input_ports = assemble_input_ports(w.slots);
+                    StackEntry {
+                        node_idx,
+                        input_ports,
+                        has_input: true,
+                        source_node: w.primary_source,
+                    }
+                }
+            };
+
             steps += 1;
             if steps > self.max_steps {
                 return Err(NodelessError::StepLimitExceeded(self.max_steps));
             }
 
             let node = graph.node(entry.node_idx);
-            let input_items = if entry.has_input {
-                entry.items.len()
+            if let Some(src_idx) = entry.source_node {
+                node_parents.insert(node.name.clone(), graph.node(src_idx).name.clone());
+            }
+
+            let input_items: usize = if entry.has_input {
+                entry.input_ports.iter().map(Vec::len).sum()
             } else {
                 0
             };
@@ -205,7 +272,7 @@ impl<'a> Executor<'a> {
             let started = Instant::now();
             let outputs = if node.disabled {
                 if entry.has_input {
-                    vec![entry.items]
+                    entry.input_ports
                 } else {
                     Vec::new()
                 }
@@ -219,22 +286,38 @@ impl<'a> Executor<'a> {
                         type_version: node.type_version,
                     })?;
 
-                let input_ports = if entry.has_input {
-                    let mut ports = vec![Vec::new(); entry.input_slot + 1];
-                    ports[entry.input_slot] = entry.items;
-                    ports
-                } else {
-                    Vec::new()
-                };
-
                 let ctx = NodeContext {
                     node,
                     initial_input: initial_input.as_deref(),
                     run_data: &run_data,
                     evaluator: self.evaluator,
                     credentials: self.credentials,
+                    node_parents: Some(&node_parents),
                 };
-                executor.execute(&ctx, input_ports).await?
+
+                match executor.execute(&ctx, entry.input_ports).await {
+                    Ok(out) => out,
+                    Err(err) => {
+                        if node.on_error.as_deref() == Some("continueErrorOutput") {
+                            let err_slot = graph.outgoing[entry.node_idx]
+                                .len()
+                                .saturating_sub(1)
+                                .max(1);
+                            let mut err_outputs = vec![Vec::new(); err_slot + 1];
+                            err_outputs[err_slot] =
+                                vec![Item::new(serde_json::json!({ "error": err.to_string() }))];
+                            err_outputs
+                        } else if node.continue_on_fail
+                            || node.on_error.as_deref() == Some("continueRegularOutput")
+                        {
+                            vec![vec![Item::new(
+                                serde_json::json!({ "error": err.to_string() }),
+                            )]]
+                        } else {
+                            return Err(err);
+                        }
+                    }
+                }
             };
             let duration_ms = started.elapsed().as_secs_f64() * 1000.0;
 
@@ -249,7 +332,11 @@ impl<'a> Executor<'a> {
                 disabled: node.disabled,
             });
 
-            last_output = outputs.first().cloned().unwrap_or_default();
+            last_output = outputs
+                .iter()
+                .find(|v| !v.is_empty())
+                .cloned()
+                .unwrap_or_default();
             run_data.insert(node.name.clone(), outputs.clone());
 
             for (out_idx, out_items) in outputs.into_iter().enumerate().rev() {
@@ -258,12 +345,48 @@ impl<'a> Executor<'a> {
                 }
                 if let Some(edges) = graph.outgoing[entry.node_idx].get(out_idx) {
                     for edge in edges.iter().rev() {
-                        stack.push(StackEntry {
-                            node_idx: edge.target_node,
-                            input_slot: edge.target_input,
-                            items: out_items.clone(),
-                            has_input: true,
-                        });
+                        let expected_slots = &graph.incoming_slots[edge.target_node];
+                        if expected_slots.len() > 1 {
+                            let is_ready = {
+                                let w = waiting.entry(edge.target_node).or_insert_with(|| {
+                                    WaitingNode {
+                                        slots: HashMap::new(),
+                                        primary_source: None,
+                                    }
+                                });
+                                w.slots
+                                    .entry(edge.target_input)
+                                    .or_default()
+                                    .extend(out_items.clone());
+                                if edge.target_input == 0 || w.primary_source.is_none() {
+                                    w.primary_source = Some(entry.node_idx);
+                                }
+                                if !waiting_order.contains(&edge.target_node) {
+                                    waiting_order.push(edge.target_node);
+                                }
+                                expected_slots.iter().all(|s| w.slots.contains_key(s))
+                            };
+                            if is_ready {
+                                waiting_order.retain(|&id| id != edge.target_node);
+                                if let Some(w) = waiting.remove(&edge.target_node) {
+                                    stack.push(StackEntry {
+                                        node_idx: edge.target_node,
+                                        input_ports: assemble_input_ports(w.slots),
+                                        has_input: true,
+                                        source_node: w.primary_source,
+                                    });
+                                }
+                            }
+                        } else {
+                            let mut ports = vec![Vec::new(); edge.target_input + 1];
+                            ports[edge.target_input] = out_items.clone();
+                            stack.push(StackEntry {
+                                node_idx: edge.target_node,
+                                input_ports: ports,
+                                has_input: true,
+                                source_node: Some(entry.node_idx),
+                            });
+                        }
                     }
                 }
             }

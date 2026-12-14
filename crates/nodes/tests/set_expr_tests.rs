@@ -15,6 +15,8 @@ fn make_set_node(parameters: Value) -> Node {
         disabled: false,
         parameters,
         credentials: HashMap::new(),
+        continue_on_fail: false,
+        on_error: None,
     }
 }
 
@@ -41,6 +43,7 @@ async fn set_manual_mode_evaluates_expressions_per_item() {
         run_data: &run_data,
         evaluator: Some(&eval),
         credentials: None,
+        node_parents: None,
     };
 
     let items = vec![
@@ -88,6 +91,7 @@ async fn set_manual_mode_reads_previous_node_via_dollar_fn() {
         run_data: &run_data,
         evaluator: Some(&eval),
         credentials: None,
+        node_parents: None,
     };
 
     let items = vec![Item::new(json!({ "id": 7 }))];
@@ -114,6 +118,7 @@ async fn set_raw_mode_evaluates_expression_in_json_output() {
         run_data: &run_data,
         evaluator: Some(&eval),
         credentials: None,
+        node_parents: None,
     };
 
     let items = vec![Item::new(json!({ "nome": "Joao", "idade": 28 }))];
@@ -143,6 +148,7 @@ async fn set_raw_mode_interpolates_string_json_output() {
         run_data: &run_data,
         evaluator: Some(&eval),
         credentials: None,
+        node_parents: None,
     };
 
     let items = vec![Item::new(json!({ "nome": "Joao" }))];

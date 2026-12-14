@@ -136,10 +136,7 @@ async fn spawn_mock_server(
     (format!("http://{addr}"), recorded)
 }
 
-fn make_http_node(
-    parameters: Value,
-    credentials: HashMap<String, CredentialRef>,
-) -> Node {
+fn make_http_node(parameters: Value, credentials: HashMap<String, CredentialRef>) -> Node {
     Node {
         id: Some("http-1".to_string()),
         name: "HTTP Request".to_string(),
@@ -149,6 +146,8 @@ fn make_http_node(
         disabled: false,
         parameters,
         credentials,
+        continue_on_fail: false,
+        on_error: None,
     }
 }
 
@@ -167,6 +166,7 @@ async fn run_http(
         run_data: &run_data,
         evaluator: Some(eval),
         credentials: creds,
+        node_parents: None,
     };
     HttpRequestNode.execute(&ctx, vec![items]).await
 }
@@ -190,8 +190,11 @@ fn default_registry_supports_http_request_v4_and_rejects_legacy() {
 
 #[tokio::test]
 async fn http_get_json_object_returns_single_item() {
-    let (base, recorded) =
-        spawn_mock_server(vec![MockResponse::json(200, json!({ "id": 1, "name": "Ana" }))]).await;
+    let (base, recorded) = spawn_mock_server(vec![MockResponse::json(
+        200,
+        json!({ "id": 1, "name": "Ana" }),
+    )])
+    .await;
     let eval = QuickJsEvaluator::new();
 
     let params = json!({
@@ -376,9 +379,15 @@ async fn http_post_form_urlencoded_and_raw_text_body() {
             ]
         }
     });
-    run_http(params_form, vec![Item::empty()], &eval, None, HashMap::new())
-        .await
-        .unwrap();
+    run_http(
+        params_form,
+        vec![Item::empty()],
+        &eval,
+        None,
+        HashMap::new(),
+    )
+    .await
+    .unwrap();
 
     let params_raw = json!({
         "method": "POST",

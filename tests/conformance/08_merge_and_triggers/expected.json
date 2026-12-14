@@ -1,0 +1,20 @@
+{
+  "executionOrder": [
+    "Webhook",
+    "Usuarios",
+    "Pedidos",
+    "Merge",
+    "Filtrar",
+    "Passo",
+    "Final"
+  ],
+  "output": [
+    {
+      "json": {
+        "id": 2,
+        "resumo": "Bruno: 150"
+      },
+      "pairedItem": 0
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # nodeless
 
-> **Status:** Early development — core `v1` executor, `Manual Trigger`, `NoOp`, `Edit Fields (Set v3)`, QuickJS expression engine (`={{ ... }}`), `IF`, `Switch`, and CLI (`run`, `inspect`, `--trace`) are implemented and tested.
+> **Status:** MVP v0.1 core & nodes complete — `v1` executor (multi-input sync, `continueOnFail`/`onError`, multi-hop `pairedItem`), headless triggers (`Manual`, `Webhook`, `Schedule`, `Execute Workflow`), `NoOp`, `Edit Fields (Set v3)`, QuickJS expression & script engine (`={{ ... }}`, `$now`, `$today`, `$node`), `IF`, `Switch`, `HTTP Request` (`v4`, `--credentials`, `--env`), `Code` (JS), `Merge` (v3), and CLI (`run`, `inspect`, `--trace`) are implemented and tested (153 offline tests passing). Next: benchmarks vs official n8n and release docs.
 
 `nodeless` is a lightweight, standalone, headless runner written in Rust for n8n-compatible `workflow.json` files. Its goal is to execute workflows directly from the command line in milliseconds with minimal memory usage, without requiring Node.js, Docker, or a database at runtime.
 
@@ -18,9 +18,9 @@
 - [x] `Edit Fields (Set v3)`
 - [x] Expression engine (`={{ ... }}` via QuickJS)
 - [x] `IF` and `Switch`
-- [ ] `HTTP Request` (v4, `--credentials`, `--env`)
-- [ ] `Code` (JavaScript)
-- [ ] `Merge`, `pairedItem` tracking, headless triggers (`Webhook`, `Schedule`, `Execute Workflow`), `continueOnFail`, and `$now` / `$today`
+- [x] `HTTP Request` (v4, `--credentials`, `--env`)
+- [x] `Code` (JavaScript)
+- [x] `Merge`, `pairedItem` tracking, headless triggers (`Webhook`, `Schedule`, `Execute Workflow`), `continueOnFail`, and `$now` / `$today`
 
 ## Current Limitations & v0.2 Roadmap
 

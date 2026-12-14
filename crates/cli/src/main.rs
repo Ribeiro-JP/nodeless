@@ -1,8 +1,9 @@
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use clap::{Parser, Subcommand};
-use nodeless_core::{Executor, Item, Workflow, WorkflowGraph};
+use nodeless_core::{CredentialStore, Executor, Item, Workflow, WorkflowGraph};
 use nodeless_expr::QuickJsEvaluator;
 use nodeless_nodes::default_registry;
 use serde_json::{Value, json};
@@ -61,8 +62,8 @@ async fn run_cli(cli: Cli) -> Result<(), String> {
         Commands::Run {
             workflow,
             input,
-            credentials: _credentials,
-            env_vars: _env_vars,
+            credentials,
+            env_vars,
             trace,
         } => {
             let wf = load_workflow(&workflow)?;
@@ -71,11 +72,19 @@ async fn run_cli(cli: Cli) -> Result<(), String> {
                 Some(path) => Some(load_input_items(&path)?),
                 None => None,
             };
+            let env_map = parse_env_vars(&env_vars)?;
+            let cred_store = match credentials {
+                Some(path) => Some(load_credentials(&path)?),
+                None => None,
+            };
 
             let registry = default_registry();
-            let evaluator = QuickJsEvaluator::new();
-            let result = Executor::new(&registry)
-                .with_evaluator(&evaluator)
+            let evaluator = QuickJsEvaluator::new().with_env(env_map);
+            let mut executor = Executor::new(&registry).with_evaluator(&evaluator);
+            if let Some(ref store) = cred_store {
+                executor = executor.with_credentials(store);
+            }
+            let result = executor
                 .run(&graph, initial_input)
                 .await
                 .map_err(|e| e.to_string())?;
@@ -156,4 +165,26 @@ fn load_input_items(path: &Path) -> Result<Vec<Item>, String> {
         other => vec![Item::new(other)],
     };
     Ok(items)
+}
+
+fn parse_env_vars(raw_vars: &[String]) -> Result<HashMap<String, String>, String> {
+    let mut env_map = HashMap::with_capacity(raw_vars.len());
+    for entry in raw_vars {
+        let (key, val) = entry
+            .split_once('=')
+            .ok_or_else(|| format!("Invalid --env value '{entry}': expected KEY=VALUE"))?;
+        if key.is_empty() {
+            return Err(format!(
+                "Invalid --env value '{entry}': variable name cannot be empty"
+            ));
+        }
+        env_map.insert(key.to_string(), val.to_string());
+    }
+    Ok(env_map)
+}
+
+fn load_credentials(path: &Path) -> Result<CredentialStore, String> {
+    let raw = fs::read_to_string(path)
+        .map_err(|e| format!("Failed to read credentials '{}': {e}", path.display()))?;
+    CredentialStore::from_json_str(&raw).map_err(|e| e.to_string())
 }

@@ -15,6 +15,7 @@ pub struct WorkflowGraph {
     pub nodes: Vec<Node>,
     pub name_to_index: HashMap<String, usize>,
     pub outgoing: Vec<Vec<Vec<Edge>>>,
+    pub incoming_slots: Vec<Vec<usize>>,
     pub start_nodes: Vec<usize>,
 }
 
@@ -30,6 +31,7 @@ impl WorkflowGraph {
         }
 
         let mut outgoing = vec![Vec::new(); nodes.len()];
+        let mut incoming_slots = vec![Vec::new(); nodes.len()];
         for (source_name, node_conns) in &workflow.connections {
             let Some(&source_idx) = name_to_index.get(source_name) else {
                 return Err(NodelessError::UnknownConnectionSource(source_name.clone()));
@@ -45,6 +47,7 @@ impl WorkflowGraph {
                             to: target.node.clone(),
                         });
                     };
+                    incoming_slots[target_idx].push(target.index);
                     edges.push(Edge {
                         target_node: target_idx,
                         target_input: target.index,
@@ -61,6 +64,11 @@ impl WorkflowGraph {
                 outputs.push(edges);
             }
             outgoing[source_idx] = outputs;
+        }
+
+        for slots in &mut incoming_slots {
+            slots.sort_unstable();
+            slots.dedup();
         }
 
         let mut start_nodes: Vec<usize> = nodes
@@ -80,6 +88,7 @@ impl WorkflowGraph {
             nodes,
             name_to_index,
             outgoing,
+            incoming_slots,
             start_nodes,
         })
     }
@@ -95,6 +104,7 @@ impl WorkflowGraph {
 
 fn is_trigger_node(node_type: &str) -> bool {
     node_type == "n8n-nodes-base.manualTrigger"
+        || node_type == "n8n-nodes-base.webhook"
         || node_type.ends_with("Trigger")
         || node_type.ends_with("trigger")
 }

@@ -30,11 +30,8 @@ impl CredentialStore {
     }
 
     pub fn resolve(&self, cred_ref: &CredentialRef) -> Option<&Value> {
-        self.entries.get(&cred_ref.name).or_else(|| {
-            cred_ref
-                .id
-                .as_deref()
-                .and_then(|id| self.entries.get(id))
-        })
+        self.entries
+            .get(&cred_ref.name)
+            .or_else(|| cred_ref.id.as_deref().and_then(|id| self.entries.get(id)))
     }
 }

@@ -40,6 +40,10 @@ pub struct Node {
     pub parameters: Value,
     #[serde(default)]
     pub credentials: HashMap<String, CredentialRef>,
+    #[serde(rename = "continueOnFail", default)]
+    pub continue_on_fail: bool,
+    #[serde(rename = "onError", default)]
+    pub on_error: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]

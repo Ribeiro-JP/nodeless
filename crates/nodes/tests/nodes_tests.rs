@@ -14,6 +14,8 @@ fn make_node(name: &str, node_type: &str) -> Node {
         disabled: false,
         parameters: json!({}),
         credentials: HashMap::new(),
+        continue_on_fail: false,
+        on_error: None,
     }
 }
 
@@ -27,6 +29,7 @@ async fn manual_trigger_emits_single_empty_item_by_default() {
         run_data: &run_data,
         evaluator: None,
         credentials: None,
+        node_parents: None,
     };
 
     let out = ManualTriggerNode.execute(&ctx, vec![]).await.unwrap();
@@ -44,6 +47,7 @@ async fn manual_trigger_emits_initial_input_when_provided() {
         run_data: &run_data,
         evaluator: None,
         credentials: None,
+        node_parents: None,
     };
 
     let out = ManualTriggerNode.execute(&ctx, vec![]).await.unwrap();
@@ -60,6 +64,7 @@ async fn no_op_passes_items_through_unchanged() {
         run_data: &run_data,
         evaluator: None,
         credentials: None,
+        node_parents: None,
     };
 
     let items = vec![
@@ -80,6 +85,7 @@ async fn no_op_returns_empty_when_input_is_empty() {
         run_data: &run_data,
         evaluator: None,
         credentials: None,
+        node_parents: None,
     };
 
     let out = NoOpNode.execute(&ctx, vec![]).await.unwrap();

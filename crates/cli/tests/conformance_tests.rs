@@ -65,3 +65,13 @@ async fn conformance_05_if_branching() {
 async fn conformance_06_switch_routing() {
     run_conformance_case("06_switch_routing").await;
 }
+
+#[tokio::test]
+async fn conformance_07_code_js() {
+    run_conformance_case("07_code_js").await;
+}
+
+#[tokio::test]
+async fn conformance_08_merge_and_triggers() {
+    run_conformance_case("08_merge_and_triggers").await;
+}

@@ -68,11 +68,82 @@ impl NodeExecutor for MockEmpty {
     }
 }
 
+struct MockMerge;
+
+#[async_trait]
+impl NodeExecutor for MockMerge {
+    fn type_name(&self) -> &'static str {
+        "test.merge"
+    }
+    fn versions(&self) -> &[f64] {
+        &[1.0]
+    }
+    async fn execute(
+        &self,
+        _ctx: &NodeContext<'_>,
+        input: Vec<Vec<Item>>,
+    ) -> Result<Vec<Vec<Item>>> {
+        let mut out = Vec::new();
+        for slot in input {
+            out.extend(slot);
+        }
+        Ok(vec![out])
+    }
+}
+
+struct MockFail;
+
+#[async_trait]
+impl NodeExecutor for MockFail {
+    fn type_name(&self) -> &'static str {
+        "test.fail"
+    }
+    fn versions(&self) -> &[f64] {
+        &[1.0]
+    }
+    async fn execute(
+        &self,
+        ctx: &NodeContext<'_>,
+        _input: Vec<Vec<Item>>,
+    ) -> Result<Vec<Vec<Item>>> {
+        Err(NodelessError::NodeExecution {
+            node_name: ctx.node.name.clone(),
+            message: "mock boom".to_string(),
+        })
+    }
+}
+
+struct MockRecordParents;
+
+#[async_trait]
+impl NodeExecutor for MockRecordParents {
+    fn type_name(&self) -> &'static str {
+        "test.recordParents"
+    }
+    fn versions(&self) -> &[f64] {
+        &[1.0]
+    }
+    async fn execute(
+        &self,
+        ctx: &NodeContext<'_>,
+        _input: Vec<Vec<Item>>,
+    ) -> Result<Vec<Vec<Item>>> {
+        let parents = match ctx.node_parents {
+            Some(map) => serde_json::to_value(map).unwrap(),
+            None => serde_json::Value::Null,
+        };
+        Ok(vec![vec![Item::new(json!({ "parents": parents }))]])
+    }
+}
+
 fn mock_registry() -> NodeRegistry {
     let mut reg = NodeRegistry::new();
     reg.register(Arc::new(MockTrigger));
     reg.register(Arc::new(MockPass));
     reg.register(Arc::new(MockEmpty));
+    reg.register(Arc::new(MockMerge));
+    reg.register(Arc::new(MockFail));
+    reg.register(Arc::new(MockRecordParents));
     reg
 }
 
@@ -272,4 +343,193 @@ async fn execute_step_limit_prevents_infinite_loop() {
         .unwrap_err();
 
     assert!(matches!(err, NodelessError::StepLimitExceeded(10)));
+}
+
+#[tokio::test]
+async fn execute_diamond_waits_for_all_connected_inputs_before_running_merge() {
+    let raw = r#"{
+        "nodes": [
+            { "name": "Start", "type": "n8n-nodes-base.manualTrigger", "typeVersion": 1, "position": [0, 100] },
+            { "name": "BranchA", "type": "n8n-nodes-base.noOp", "typeVersion": 1, "position": [200, 0] },
+            { "name": "BranchB", "type": "n8n-nodes-base.noOp", "typeVersion": 1, "position": [200, 200] },
+            { "name": "Merge", "type": "test.merge", "typeVersion": 1, "position": [400, 100] }
+        ],
+        "connections": {
+            "Start": {
+                "main": [[
+                    { "node": "BranchA", "type": "main", "index": 0 },
+                    { "node": "BranchB", "type": "main", "index": 0 }
+                ]]
+            },
+            "BranchA": { "main": [[{ "node": "Merge", "type": "main", "index": 0 }]] },
+            "BranchB": { "main": [[{ "node": "Merge", "type": "main", "index": 1 }]] }
+        }
+    }"#;
+
+    let wf = Workflow::from_json_str(raw).unwrap();
+    let graph = WorkflowGraph::from_workflow(&wf).unwrap();
+    let reg = mock_registry();
+    let result = Executor::new(&reg)
+        .run(&graph, Some(vec![Item::new(json!({ "k": 1 }))]))
+        .await
+        .unwrap();
+
+    assert_eq!(
+        result.execution_order,
+        vec!["Start", "BranchA", "BranchB", "Merge"]
+    );
+    assert_eq!(result.output.len(), 2);
+}
+
+#[tokio::test]
+async fn execute_diamond_flushes_waiting_node_when_conditional_branch_stops_empty() {
+    let raw = r#"{
+        "nodes": [
+            { "name": "Start", "type": "n8n-nodes-base.manualTrigger", "typeVersion": 1, "position": [0, 100] },
+            { "name": "BranchA", "type": "n8n-nodes-base.noOp", "typeVersion": 1, "position": [200, 0] },
+            { "name": "EmptyBranch", "type": "test.empty", "typeVersion": 1, "position": [200, 200] },
+            { "name": "Merge", "type": "test.merge", "typeVersion": 1, "position": [400, 100] }
+        ],
+        "connections": {
+            "Start": {
+                "main": [[
+                    { "node": "BranchA", "type": "main", "index": 0 },
+                    { "node": "EmptyBranch", "type": "main", "index": 0 }
+                ]]
+            },
+            "BranchA": { "main": [[{ "node": "Merge", "type": "main", "index": 0 }]] },
+            "EmptyBranch": { "main": [[{ "node": "Merge", "type": "main", "index": 1 }]] }
+        }
+    }"#;
+
+    let wf = Workflow::from_json_str(raw).unwrap();
+    let graph = WorkflowGraph::from_workflow(&wf).unwrap();
+    let reg = mock_registry();
+    let result = Executor::new(&reg)
+        .run(&graph, Some(vec![Item::new(json!({ "ok": true }))]))
+        .await
+        .unwrap();
+
+    assert_eq!(
+        result.execution_order,
+        vec!["Start", "BranchA", "EmptyBranch", "Merge"]
+    );
+    assert_eq!(result.output, vec![Item::new(json!({ "ok": true }))]);
+}
+
+#[tokio::test]
+async fn execute_continue_on_fail_emits_error_item_on_regular_output() {
+    let raw = r#"{
+        "nodes": [
+            { "name": "Start", "type": "n8n-nodes-base.manualTrigger", "typeVersion": 1, "position": [0, 0] },
+            { "name": "Fail", "type": "test.fail", "typeVersion": 1, "position": [200, 0], "continueOnFail": true },
+            { "name": "End", "type": "n8n-nodes-base.noOp", "typeVersion": 1, "position": [400, 0] }
+        ],
+        "connections": {
+            "Start": { "main": [[{ "node": "Fail", "type": "main", "index": 0 }]] },
+            "Fail": { "main": [[{ "node": "End", "type": "main", "index": 0 }]] }
+        }
+    }"#;
+
+    let wf = Workflow::from_json_str(raw).unwrap();
+    let graph = WorkflowGraph::from_workflow(&wf).unwrap();
+    let reg = mock_registry();
+    let result = Executor::new(&reg).run(&graph, None).await.unwrap();
+
+    assert_eq!(result.execution_order, vec!["Start", "Fail", "End"]);
+    assert_eq!(result.output.len(), 1);
+    assert!(
+        result.output[0].json["error"]
+            .as_str()
+            .is_some_and(|s| s.contains("mock boom"))
+    );
+}
+
+#[tokio::test]
+async fn execute_on_error_continue_regular_output_emits_error_item() {
+    let raw = r#"{
+        "nodes": [
+            { "name": "Start", "type": "n8n-nodes-base.manualTrigger", "typeVersion": 1, "position": [0, 0] },
+            { "name": "Fail", "type": "test.fail", "typeVersion": 1, "position": [200, 0], "onError": "continueRegularOutput" },
+            { "name": "End", "type": "n8n-nodes-base.noOp", "typeVersion": 1, "position": [400, 0] }
+        ],
+        "connections": {
+            "Start": { "main": [[{ "node": "Fail", "type": "main", "index": 0 }]] },
+            "Fail": { "main": [[{ "node": "End", "type": "main", "index": 0 }]] }
+        }
+    }"#;
+
+    let wf = Workflow::from_json_str(raw).unwrap();
+    let graph = WorkflowGraph::from_workflow(&wf).unwrap();
+    let reg = mock_registry();
+    let result = Executor::new(&reg).run(&graph, None).await.unwrap();
+
+    assert_eq!(result.execution_order, vec!["Start", "Fail", "End"]);
+    assert!(
+        result.output[0].json["error"]
+            .as_str()
+            .is_some_and(|s| s.contains("mock boom"))
+    );
+}
+
+#[tokio::test]
+async fn execute_on_error_continue_error_output_routes_to_error_branch() {
+    let raw = r#"{
+        "nodes": [
+            { "name": "Start", "type": "n8n-nodes-base.manualTrigger", "typeVersion": 1, "position": [0, 0] },
+            { "name": "Fail", "type": "test.fail", "typeVersion": 1, "position": [200, 0], "onError": "continueErrorOutput" },
+            { "name": "Happy", "type": "n8n-nodes-base.noOp", "typeVersion": 1, "position": [400, -100] },
+            { "name": "ErrorHandler", "type": "n8n-nodes-base.noOp", "typeVersion": 1, "position": [400, 100] }
+        ],
+        "connections": {
+            "Start": { "main": [[{ "node": "Fail", "type": "main", "index": 0 }]] },
+            "Fail": {
+                "main": [
+                    [{ "node": "Happy", "type": "main", "index": 0 }],
+                    [{ "node": "ErrorHandler", "type": "main", "index": 0 }]
+                ]
+            }
+        }
+    }"#;
+
+    let wf = Workflow::from_json_str(raw).unwrap();
+    let graph = WorkflowGraph::from_workflow(&wf).unwrap();
+    let reg = mock_registry();
+    let result = Executor::new(&reg).run(&graph, None).await.unwrap();
+
+    assert_eq!(
+        result.execution_order,
+        vec!["Start", "Fail", "ErrorHandler"]
+    );
+    assert!(
+        result.output[0].json["error"]
+            .as_str()
+            .is_some_and(|s| s.contains("mock boom"))
+    );
+}
+
+#[tokio::test]
+async fn execute_records_parent_chain_for_multi_hop_paired_item() {
+    let raw = r#"{
+        "nodes": [
+            { "name": "Start", "type": "n8n-nodes-base.manualTrigger", "typeVersion": 1, "position": [0, 0] },
+            { "name": "Step1", "type": "n8n-nodes-base.noOp", "typeVersion": 1, "position": [200, 0] },
+            { "name": "RecordParents", "type": "test.recordParents", "typeVersion": 1, "position": [400, 0] }
+        ],
+        "connections": {
+            "Start": { "main": [[{ "node": "Step1", "type": "main", "index": 0 }]] },
+            "Step1": { "main": [[{ "node": "RecordParents", "type": "main", "index": 0 }]] }
+        }
+    }"#;
+
+    let wf = Workflow::from_json_str(raw).unwrap();
+    let graph = WorkflowGraph::from_workflow(&wf).unwrap();
+    let reg = mock_registry();
+    let result = Executor::new(&reg).run(&graph, None).await.unwrap();
+
+    assert_eq!(
+        result.output[0].json["parents"]["RecordParents"],
+        json!("Step1")
+    );
+    assert_eq!(result.output[0].json["parents"]["Step1"], json!("Start"));
 }

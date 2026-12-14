@@ -103,7 +103,10 @@ crates/
 tests/conformance/<case>/
   workflow.json + expected.json
 bench/    → reproducible latency & Max RSS benchmark scripts vs official n8n
+docs/     → technical report (see docs/TECHNICAL_REPORT.md)
 ```
+
+For deeper architectural details, execution semantics, and benchmark methodology, see [`docs/TECHNICAL_REPORT.md`](docs/TECHNICAL_REPORT.md).
 
 ---
 

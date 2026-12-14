@@ -1,6 +1,6 @@
 # nodeless
 
-> **Status:** MVP v0.1 complete — standalone Rust binary (**10.24 MiB**), **156 offline tests passing**, and reproducible benchmarks against `n8nio/n8n:3.5.5` (~558×–752× faster cold start, ~35× less peak RAM).
+> **Status:** v0.1 complete (all 10 stages) — standalone Rust binary (**10.41 MiB** with embedded QuickJS & MCP server), **167 offline tests passing**, and reproducible benchmarks against `n8nio/n8n:3.5.5` (~558×–752× faster cold start, ~35× less peak RAM).
 
 `nodeless` is a lightweight, standalone, headless runner written in Rust for n8n-compatible `workflow.json` files. It executes workflows directly from the command line in **~5–8 ms** using **~12 MiB** of RAM, without requiring Node.js, Docker, or a database at runtime.
 
@@ -17,7 +17,7 @@ Measured inside Linux Docker containers (`6.18.58.1-microsoft-standard-WSL2`, `x
 | `07_code_js` *(Code all + each item)* | **7.62 ms** | 5,679.70 ms | **~745×** | **11.96 MiB** | 424.25 MiB | **~35.5×** |
 | `08_diamond_merge` *(Diamond + Merge + IF)* | **7.56 ms** | 5,683.03 ms | **~752×** | **11.96 MiB** | 429.62 MiB | **~35.9×** |
 
-- **Footprint:** `nodeless` release binary is **10.24 MiB** (`10,735,872 bytes`) with zero runtime dependencies; the `n8nio/n8n:3.5.5` container image is **2.16 GB**.
+- **Footprint:** `nodeless` release binary (with QuickJS + MCP server) is **10.41 MiB** (`10,910,432 bytes`; **10.24 MiB** prior to Stage 10 MCP) with zero runtime dependencies; the `n8nio/n8n:3.5.5` container image is **2.16 GB**.
 - **Fairness note:** `n8n execute` boots the full n8n Node.js framework, TypeORM/SQLite layer, and complete node catalog on every CLI invocation. `nodeless` is a focused native runner built specifically for fast headless execution of supported nodes in CLI, CI/CD, and cron pipelines. See [`bench/README.md`](bench/README.md) to reproduce on your machine.
 
 ---
@@ -42,6 +42,34 @@ nodeless inspect --json workflow.json
 
 ---
 
+## MCP Server (`nodeless mcp`)
+
+Expose one or more `workflow.json` files (or a directory of `*.json` workflows) as tools for AI agents over the Model Context Protocol (`stdio` + JSON-RPC 2.0):
+
+```bash
+nodeless mcp workflow_a.json ./workflows/ \
+  --credentials credentials.json \
+  --env API_HOST=api.example.com
+```
+
+Example client configuration (Claude Desktop / Cursor / Antigravity):
+
+```json
+{
+  "mcpServers": {
+    "nodeless": {
+      "command": "/path/to/nodeless",
+      "args": ["mcp", "/path/to/workflows", "--env", "API_HOST=api.example.com"]
+    }
+  }
+}
+```
+
+- Supports `initialize`, `notifications/initialized`, `ping`, `tools/list`, and `tools/call`.
+- Passes `arguments` as `$json` (or `arguments.items` for multi-item inputs) and returns workflow failures with `isError: true` without terminating the server.
+
+---
+
 ## Supported Nodes & Runtime Features (v0.1)
 
 | Node / Feature | Type Identifier | Supported Versions | Notes |
@@ -57,6 +85,7 @@ nodeless inspect --json workflow.json
 | **HTTP Request** | `n8n-nodes-base.httpRequest` | `4.0`–`4.3` | JSON/form/raw bodies, `fullResponse`, `neverError`, header/bearer/basic/OAuth2 token |
 | **Code (JavaScript)** | `n8n-nodes-base.code` | `2` | `runOnceForAllItems`, `runOnceForEachItem`, `async`/`await` (QuickJS) |
 | **Merge** | `n8n-nodes-base.merge` | `3.0`–`3.2` | `append`, `chooseBranch`, `combineByPosition`, `combineByFields` (5 join modes), `combineAll` |
+| **CLI & MCP Server** | `run`, `inspect`, `mcp` | `stdio` JSON-RPC 2.0 | Exposes `workflow.json` files/directories as AI agent tools |
 | **Core Engine** | — | `executionOrder: "v1"` | Multi-input diamond sync, multi-hop `pairedItem`, `continueOnFail`, `onError` |
 | **Expression Engine** | QuickJS (`rquickjs`) | `={{ ... }}` | `$json`, `$input`, `$('Node')`, `$node['Node']`, `$env`, `$now`, `$today` |
 
@@ -69,7 +98,8 @@ crates/
   core/   → workflow model (serde), Item, WorkflowGraph, v1 Executor, CredentialStore
   expr/   → template parser & QuickJS worker ($json, $input, $('Node'), $node, $env, $now, $today)
   nodes/  → modular NodeExecutor implementations registered by (type, typeVersion)
-  cli/    → clap CLI (`run`, `inspect`, `--input`, `--credentials`, `--env`, `--trace`)
+  mcp/    → Model Context Protocol (MCP) server exposing workflows as tools over stdio
+  cli/    → clap CLI (`run`, `inspect`, `mcp`, `--input`, `--credentials`, `--env`, `--trace`)
 tests/conformance/<case>/
   workflow.json + expected.json
 bench/    → reproducible latency & Max RSS benchmark scripts vs official n8n
@@ -87,7 +117,6 @@ bench/    → reproducible latency & Max RSS benchmark scripts vs official n8n
 - Python and Node.js `require()` inside `Code` nodes (QuickJS runs standard JS only)
 - Merge SQL mode (`mode: "sql"`) and full IANA timezone support for `$now`
 - Extra utility nodes (`Filter`, `Limit`, `Split Out`, `Aggregate`) and legacy node versions (`Set` v1/v2, `IF` v1)
-- **Stage 10:** MCP (Model Context Protocol) server exposing workflows as tools for AI agents
 
 See [`CONTRIBUTING.md`](CONTRIBUTING.md) for a step-by-step guide to adding a new node.
 

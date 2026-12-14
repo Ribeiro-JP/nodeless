@@ -798,6 +798,7 @@ dependencies = [
  "clap",
  "nodeless-core",
  "nodeless-expr",
+ "nodeless-mcp",
  "nodeless-nodes",
  "serde",
  "serde_json",
@@ -822,6 +823,18 @@ dependencies = [
  "nodeless-core",
  "rquickjs",
  "serde_json",
+]
+
+[[package]]
+name = "nodeless-mcp"
+version = "0.1.0"
+dependencies = [
+ "nodeless-core",
+ "nodeless-expr",
+ "nodeless-nodes",
+ "serde",
+ "serde_json",
+ "tokio",
 ]
 
 [[package]]

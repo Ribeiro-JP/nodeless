@@ -46,6 +46,18 @@ enum Commands {
         #[arg(long)]
         json: bool,
     },
+    /// Expose workflows as MCP tools over stdio (JSON-RPC 2.0)
+    Mcp {
+        /// Paths to workflow JSON files or directories containing *.json workflows
+        #[arg(required = true)]
+        workflows: Vec<PathBuf>,
+        /// Optional JSON file containing credential definitions
+        #[arg(long)]
+        credentials: Option<PathBuf>,
+        /// Environment variables exposed to $env (KEY=VALUE)
+        #[arg(long = "env", value_name = "KEY=VALUE")]
+        env_vars: Vec<String>,
+    },
 }
 
 #[tokio::main(flavor = "current_thread")]
@@ -145,6 +157,33 @@ async fn run_cli(cli: Cli) -> Result<(), String> {
                 }
             }
             Ok(())
+        }
+        Commands::Mcp {
+            workflows,
+            credentials,
+            env_vars,
+        } => {
+            let env_map = parse_env_vars(&env_vars)?;
+            let cred_store = match credentials {
+                Some(path) => Some(load_credentials(&path)?),
+                None => None,
+            };
+
+            let registry = default_registry();
+            let evaluator = QuickJsEvaluator::new().with_env(env_map);
+            let tools = nodeless_mcp::load_workflow_tools(&workflows, &registry)?;
+            let mut server =
+                nodeless_mcp::McpServer::new(tools, &registry).with_evaluator(&evaluator);
+            if let Some(ref store) = cred_store {
+                server = server.with_credentials(store);
+            }
+
+            let reader = tokio::io::BufReader::new(tokio::io::stdin());
+            let writer = tokio::io::stdout();
+            server
+                .serve_stdio(reader, writer)
+                .await
+                .map_err(|e| e.to_string())
         }
     }
 }

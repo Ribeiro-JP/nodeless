@@ -408,3 +408,93 @@ fn cli_run_benchmark_diamond_merge_workflow_succeeds() {
         json!([{ "json": { "id": 2, "resumo": "Bruno: 150" }, "pairedItem": 0 }])
     );
 }
+
+#[test]
+fn cli_mcp_stdio_roundtrip_lists_and_calls_workflow_tool() {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let wf_path = std::env::temp_dir().join("nodeless_cli_test_mcp_wf.json");
+    fs::write(
+        &wf_path,
+        r#"{
+            "name": "Greet Tool",
+            "nodes": [
+                { "name": "Start", "type": "n8n-nodes-base.manualTrigger", "typeVersion": 1, "position": [0, 0] },
+                {
+                    "name": "Set",
+                    "type": "n8n-nodes-base.set",
+                    "typeVersion": 3.5,
+                    "position": [224, 0],
+                    "parameters": {
+                        "assignments": {
+                            "assignments": [
+                                { "id": "1", "name": "msg", "value": "={{ $env.PREFIX }}: {{ $json.nome }}", "type": "string" }
+                            ]
+                        }
+                    }
+                }
+            ],
+            "connections": {
+                "Start": { "main": [[{ "node": "Set", "type": "main", "index": 0 }]] }
+            }
+        }"#,
+    )
+    .unwrap();
+
+    let mut child = Command::new(bin_path())
+        .args(["mcp"])
+        .arg(&wf_path)
+        .args(["--env", "PREFIX=OK"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("failed to spawn nodeless mcp");
+
+    {
+        let stdin = child.stdin.as_mut().unwrap();
+        stdin
+            .write_all(
+                concat!(
+                    r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05"}}"#,
+                    "\n",
+                    r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#,
+                    "\n",
+                    r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#,
+                    "\n",
+                    r#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"Greet_Tool","arguments":{"nome":"Ana"}}}"#,
+                    "\n",
+                )
+                .as_bytes(),
+            )
+            .unwrap();
+    }
+
+    let out = child.wait_with_output().unwrap();
+    let _ = fs::remove_file(&wf_path);
+
+    assert!(
+        out.status.success(),
+        "expected exit 0, stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    let stdout_str = String::from_utf8_lossy(&out.stdout);
+    let lines: Vec<&str> = stdout_str.lines().collect();
+    assert_eq!(lines.len(), 3, "expected 3 responses, got: {stdout_str}");
+
+    let r1: Value = serde_json::from_str(lines[0]).unwrap();
+    let r2: Value = serde_json::from_str(lines[1]).unwrap();
+    let r3: Value = serde_json::from_str(lines[2]).unwrap();
+
+    assert_eq!(r1["result"]["serverInfo"]["name"], "nodeless");
+    assert_eq!(r2["result"]["tools"][0]["name"], "Greet_Tool");
+    assert_eq!(r3["result"]["isError"], false);
+    let called_items: Value =
+        serde_json::from_str(r3["result"]["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(
+        called_items,
+        json!([{ "json": { "msg": "OK: Ana" }, "pairedItem": 0 }])
+    );
+}

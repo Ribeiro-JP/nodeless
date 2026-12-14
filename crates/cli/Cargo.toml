@@ -12,6 +12,7 @@ path = "src/main.rs"
 [dependencies]
 nodeless-core = { path = "../core" }
 nodeless-expr = { path = "../expr" }
+nodeless-mcp = { path = "../mcp" }
 nodeless-nodes = { path = "../nodes" }
 clap.workspace = true
 serde_json.workspace = true
